@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from sensor_failure import predict
+from sensor_failure import predict, registry
 
 log = logging.getLogger("sensor_failure.api")
 log.setLevel(logging.INFO)
@@ -38,7 +38,10 @@ class PredictResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.model, app.state.version = predict.load(os.environ.get("MODEL_DIR", "models"))
+    if uri := os.environ.get("MODEL_URI"):
+        app.state.model, app.state.version = registry.load(uri)
+    else:  # no registry: model saved by `python -m sensor_failure.train`
+        app.state.model, app.state.version = predict.load(os.environ.get("MODEL_DIR", "models"))
     yield
 
 

@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -11,6 +12,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from sensor_failure.features import CATEGORICAL, TYPES, ensure_data, split
+
+EXPERIMENT = "ai4i"
+MODEL_NAME = "ai4i-failure"
 
 
 class GateError(Exception):
@@ -58,11 +62,30 @@ def save(pipe, metrics, out_dir):
     return version
 
 
+def register(pipe, metrics, params):
+    """Log a run and add a new version of the registered model. Returns the version number."""
+    import mlflow.sklearn  # imported here: plain training works without the registry stack
+
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
+    if mlflow.get_experiment_by_name(EXPERIMENT) is None:
+        mlflow.create_experiment(EXPERIMENT, artifact_location=Path("mlruns").resolve().as_uri())
+    mlflow.set_experiment(EXPERIMENT)
+    with mlflow.start_run():
+        mlflow.log_params(params)
+        mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
+        # cloudpickle: the skops default refuses sklearn trees unless every type is whitelisted
+        info = mlflow.sklearn.log_model(
+            pipe, name="model", registered_model_name=MODEL_NAME, serialization_format="cloudpickle"
+        )
+    return info.registered_model_version
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--data-dir", default="data")
     p.add_argument("--out-dir", default="models")
     p.add_argument("--n-estimators", type=int, default=100)
+    p.add_argument("--register", action="store_true", help="log to MLflow, add a registry version")
     p.add_argument("--min-recall", type=float, default=0.5)
     p.add_argument("--min-auc", type=float, default=0.9)
     a = p.parse_args(argv)
@@ -75,7 +98,10 @@ def main(argv=None):
     except GateError as e:
         raise SystemExit(str(e)) from e
     version = save(pipe, metrics, a.out_dir)
-    print(json.dumps({"model_version": version, **metrics}))
+    out = {"model_version": version, **metrics}
+    if a.register:
+        out["registry_version"] = register(pipe, metrics, {"n_estimators": a.n_estimators})
+    print(json.dumps(out))
 
 
 if __name__ == "__main__":
