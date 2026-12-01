@@ -7,6 +7,8 @@ dependencies = [
     "pandas",
     "scikit-learn",
     "joblib",
+    "fastapi",
+    "uvicorn",
 ]
 
 [build-system]

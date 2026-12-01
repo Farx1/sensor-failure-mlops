@@ -1,0 +1,77 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from sensor_failure.api import app
+
+BODY = {"type": "L", "air_temperature": 298.1, "process_temperature": 308.6,
+        "rotational_speed": 1551, "torque": 42.8, "tool_wear": 0}
+
+
+@pytest.fixture
+def client(model_dir, monkeypatch):
+    monkeypatch.setenv("MODEL_DIR", str(model_dir))
+    with TestClient(app) as c:  # runs lifespan: model loaded once at startup
+        yield c
+
+
+def test_predict_returns_contract(client):
+    r = client.post("/predict", json=BODY)
+    assert r.status_code == 200
+    out = r.json()
+    assert set(out) == {"prediction", "probability", "model_version"}
+    assert out["prediction"] in (0, 1) and 0 <= out["probability"] <= 1
+
+
+def test_predict_is_deterministic(client):
+    assert client.post("/predict", json=BODY).json() == client.post("/predict", json=BODY).json()
+
+
+def test_health_and_predict_report_same_version(client):
+    health = client.get("/health").json()
+    assert health["status"] == "ok"
+    assert client.post("/predict", json=BODY).json()["model_version"] == health["model_version"]
+
+
+def test_ready_is_distinct_from_health(client):
+    assert client.get("/ready").json()["status"] == "ready"
+
+
+@pytest.mark.parametrize("field", ["air_temperature", "process_temperature",
+                                   "rotational_speed", "torque"])
+@pytest.mark.parametrize("bad", [0, -1, "abc", None])
+def test_predict_rejects_invalid_numbers(client, field, bad):
+    assert client.post("/predict", json={**BODY, field: bad}).status_code == 422
+
+
+def test_predict_rejects_nan_and_infinity(client):
+    for token in ("NaN", "Infinity"):
+        raw = json.dumps(BODY).replace("42.8", token)
+        r = client.post("/predict", content=raw, headers={"content-type": "application/json"})
+        assert r.status_code == 422, token
+
+
+def test_predict_rejects_negative_tool_wear_but_accepts_zero(client):
+    assert client.post("/predict", json={**BODY, "tool_wear": -1}).status_code == 422
+    assert client.post("/predict", json={**BODY, "tool_wear": 0}).status_code == 200
+
+
+@pytest.mark.parametrize("bad", ["X", "l", "", 1])
+def test_predict_rejects_unknown_type(client, bad):
+    assert client.post("/predict", json={**BODY, "type": bad}).status_code == 422
+
+
+def test_predict_rejects_missing_field(client):
+    body = {k: v for k, v in BODY.items() if k != "torque"}
+    assert client.post("/predict", json=body).status_code == 422
+
+
+def test_request_id_echoed_or_generated_and_logged_as_json(client, caplog):
+    caplog.set_level("INFO", logger="sensor_failure.api")
+    assert client.get("/health", headers={"x-request-id": "abc"}).headers["x-request-id"] == "abc"
+    generated = client.get("/health").headers["x-request-id"]
+    assert len(generated) == 32
+    line = json.loads(caplog.records[-1].message)
+    assert line["request_id"] == generated and line["status"] == 200
+    assert line["model_version"].startswith("local-") and line["latency_ms"] >= 0
