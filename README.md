@@ -1,8 +1,6 @@
 # sensor-failure-mlops
 
-![python](https://img.shields.io/badge/python-3.11-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/OWNER/sensor-failure-mlops/actions/workflows/ci.yml/badge.svg)
-
-(Replace `OWNER` in the CI badge after pushing to GitHub. The repository has no remote yet.)
+![python](https://img.shields.io/badge/python-3.11-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![CI](https://github.com/Farx1/sensor-failure-mlops/actions/workflows/ci.yml/badge.svg)
 
 A machine failure classifier served over HTTP, with a model registry, an immutable image per model
 version, Prometheus alerting on latency and an automated rollback test on a local Kubernetes cluster.
