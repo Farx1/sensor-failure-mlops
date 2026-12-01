@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai4i-api-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  ai4i-api.json: |
+    {
+      "uid": "ai4i-api",
+      "title": "ai4i-api",
+      "schemaVersion": 39,
+      "refresh": "5s",
+      "time": {"from": "now-15m", "to": "now"},
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "p95 latency (s), alert threshold 0.2",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}},
+            "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.2}]}}, "overrides": []},
+          "targets": [{"refId": "A", "legendFormat": "p95",
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(predict_latency_seconds_bucket[30s])))"}]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Throughput (req/s) by model version",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "targets": [{"refId": "A", "legendFormat": "v{{model_version}}",
+            "expr": "sum by (model_version) (rate(predict_latency_seconds_count[30s]))"}]
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Errors (per s)",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []},
+          "targets": [{"refId": "A", "legendFormat": "errors",
+            "expr": "sum(rate(predict_errors_total[1m]))"}]
+        },
+        {
+          "id": 4, "type": "stat", "title": "Model version served (pods per version)",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "options": {"textMode": "value_and_name", "colorMode": "none"},
+          "targets": [{"refId": "A", "legendFormat": "v{{model_version}}",
+            "expr": "count by (model_version) (rate(predict_latency_seconds_count[30s]) > 0)"}]
+        }
+      ]
+    }

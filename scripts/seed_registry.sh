@@ -3,7 +3,7 @@
 set -euo pipefail
 export MLFLOW_DISABLE_AGENT_HINT=1
 PY="${PYTHON:-.venv/Scripts/python.exe}"
-[ -x "$PY" ] || PY=".venv/bin/python"
+[ -n "${PYTHON:-}" ] || [ -x "$PY" ] || PY=".venv/bin/python"
 "$PY" -m sensor_failure.train --register --n-estimators 100
 "$PY" -m sensor_failure.train --register --n-estimators 300
 "$PY" scripts/set_alias.py champion 1

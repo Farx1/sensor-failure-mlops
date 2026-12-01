@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai4i-api
+  labels: {app: ai4i-api}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: ai4i-api}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: ai4i-api}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: ai4i-api:v1          # kind load docker-image ai4i-api:v1 --name mlops
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: HOME, value: /tmp}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "2", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai4i-api
+  labels: {app: ai4i-api}
+spec:
+  type: NodePort
+  selector: {app: ai4i-api}
+  ports:
+    - {name: http, port: 8000, targetPort: http, nodePort: 30080}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ai4i-api
+  labels: {app: ai4i-api}
+spec:
+  selector:
+    matchLabels: {app: ai4i-api}
+  endpoints:
+    - {port: http, path: /metrics, interval: 5s}

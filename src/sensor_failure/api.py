@@ -9,7 +9,8 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
 from sensor_failure import predict, registry
@@ -17,6 +18,13 @@ from sensor_failure import predict, registry
 log = logging.getLogger("sensor_failure.api")
 log.setLevel(logging.INFO)
 log.addHandler(logging.StreamHandler(sys.stdout))  # bare message: each record is one JSON line
+
+ARTIFICIAL_DELAY_MS = float(os.environ.get("ARTIFICIAL_DELAY_MS", "0"))
+PREDICT_LATENCY = Histogram(
+    "predict_latency_seconds", "Time spent in /predict", ["model_version"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1, 2.5),
+)
+PREDICT_ERRORS = Counter("predict_errors_total", "Unhandled errors in /predict")
 
 Positive = Field(gt=0, allow_inf_nan=False)
 
@@ -72,6 +80,11 @@ async def access_log(request: Request, call_next):
     return response
 
 
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.get("/health")
 def health(request: Request):
     """Liveness: the process is up."""
@@ -88,7 +101,16 @@ def ready(request: Request):
 
 @app.post("/predict")
 def predict_endpoint(body: PredictRequest, request: Request) -> PredictResponse:
-    label, proba = predict.predict_one(request.app.state.model, **body.model_dump())
+    start = time.perf_counter()
+    try:
+        # controlled regression for the rollback demo, 0 everywhere else
+        time.sleep(ARTIFICIAL_DELAY_MS / 1000)
+        label, proba = predict.predict_one(request.app.state.model, **body.model_dump())
+    except Exception:
+        PREDICT_ERRORS.inc()
+        raise
+    finally:
+        PREDICT_LATENCY.labels(request.app.state.version).observe(time.perf_counter() - start)
     return PredictResponse(
         prediction=label, probability=proba, model_version=request.app.state.version
     )

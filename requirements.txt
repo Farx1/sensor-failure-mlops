@@ -3,6 +3,7 @@ joblib==1.6.0
 mlflow-skinny==3.18.0
 numpy==2.4.6
 pandas==3.1.2
+prometheus-client==0.26.0
 pydantic==2.14.4
 scikit-learn==1.9.1
 uvicorn==0.55.0

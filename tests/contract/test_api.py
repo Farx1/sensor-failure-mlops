@@ -1,8 +1,11 @@
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 
+from sensor_failure import api
 from sensor_failure.api import app
 
 BODY = {"type": "L", "air_temperature": 298.1, "process_temperature": 308.6,
@@ -75,3 +78,34 @@ def test_request_id_echoed_or_generated_and_logged_as_json(client, caplog):
     line = json.loads(caplog.records[-1].message)
     assert line["request_id"] == generated and line["status"] == 200
     assert line["model_version"].startswith("local-") and line["latency_ms"] >= 0
+
+
+def sample(name, **labels):
+    return REGISTRY.get_sample_value(name, labels) or 0
+
+
+def test_metrics_count_predictions_per_model_version(client):
+    version = client.get("/health").json()["model_version"]
+    before = sample("predict_latency_seconds_count", model_version=version)
+    client.post("/predict", json=BODY)
+    assert sample("predict_latency_seconds_count", model_version=version) == before + 1
+    text = client.get("/metrics").text
+    assert "predict_latency_seconds_bucket" in text and "predict_errors_total" in text
+
+
+def test_artificial_delay_slows_predict(client, monkeypatch):
+    monkeypatch.setattr(api, "ARTIFICIAL_DELAY_MS", 120)
+    start = time.perf_counter()
+    assert client.post("/predict", json=BODY).status_code == 200
+    assert time.perf_counter() - start >= 0.12
+
+
+def test_prediction_failure_increments_error_counter(client, monkeypatch):
+    def boom(*_, **__):
+        raise RuntimeError("model broke")
+
+    monkeypatch.setattr(api.predict, "predict_one", boom)
+    before = sample("predict_errors_total")
+    with pytest.raises(RuntimeError):
+        client.post("/predict", json=BODY)
+    assert sample("predict_errors_total") == before + 1

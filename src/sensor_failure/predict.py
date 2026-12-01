@@ -15,8 +15,9 @@ def load(model_dir="models"):
 
 
 def predict_one(pipe, **features):
-    row = to_frame(**features)
-    return int(pipe.predict(row)[0]), float(pipe.predict_proba(row)[0, 1])
+    # one pass: classes are [0, 1], so the label is the argmax of the probabilities
+    proba = pipe.predict_proba(to_frame(**features))[0]
+    return int(proba.argmax()), float(proba[1])
 
 
 def number(name, allow_zero=False):

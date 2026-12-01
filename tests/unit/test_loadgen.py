@@ -1,0 +1,69 @@
+import csv
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import loadgen
+import pytest
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        code = 500 if self.server.fail else 200
+        body = json.dumps({"model_version": "7"}).encode()
+        self.send_response(code)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def server():
+    s = HTTPServer(("127.0.0.1", 0), Handler)
+    s.fail = False
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield s
+    s.shutdown()
+
+
+def test_p95_nearest_rank():
+    assert loadgen.p95(list(range(1, 101))) == 95
+    assert loadgen.p95([3]) == 3
+    assert loadgen.p95([]) != loadgen.p95([])  # NaN
+
+
+def test_p95_by_window_splits_rows():
+    rows = [(0.0, 0.1, 200, "1"), (1.0, 0.5, 200, "1"), (5.5, 0.2, 200, "1"), (6.0, 9, 500, "")]
+    out = loadgen.p95_by_window(rows, window=5)
+    assert [(n, p) for _, n, p in out] == [(2, 0.5), (1, 0.2)]
+
+
+def test_loadgen_holds_rate_and_records_versions(server, tmp_path):
+    g = loadgen.LoadGen(f"http://127.0.0.1:{server.server_port}", rate=20).start()
+    time.sleep(1.5)
+    g.stop()
+    assert 20 <= len(g.rows) <= 40
+    assert {r[2] for r in g.rows} == {200} and {r[3] for r in g.rows} == {"7"}
+    assert g.p95_last(5) < 1
+    out = tmp_path / "run.csv"
+    g.write_csv(out)
+    rows = list(csv.reader(out.open()))
+    assert rows[0] == ["timestamp", "latency_s", "status", "model_version"]
+    assert len(rows) == len(g.rows) + 1
+
+
+def test_loadgen_records_http_errors_and_connection_failures(server):
+    server.fail = True
+    g = loadgen.LoadGen(f"http://127.0.0.1:{server.server_port}", rate=20).start()
+    time.sleep(0.5)
+    g.stop()
+    assert {r[2] for r in g.rows} == {500}
+    dead = loadgen.LoadGen("http://127.0.0.1:1", rate=20).start()
+    time.sleep(0.3)
+    dead.stop()
+    assert {r[2] for r in dead.rows} == {0}

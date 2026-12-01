@@ -1,0 +1,10 @@
+# Test-only regression: image v2 with a 300 ms artificial delay. Apply with:
+#   kubectl patch deployment ai4i-api --patch-file k8s/patch-v2-slow.yaml
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: ai4i-api:v2
+          env:
+            - {name: ARTIFICIAL_DELAY_MS, value: "300"}

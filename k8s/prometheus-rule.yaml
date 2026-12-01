@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ai4i-api
+  labels: {app: ai4i-api}
+spec:
+  groups:
+    - name: ai4i-api
+      rules:
+        - alert: PredictLatencyP95High
+          expr: >
+            histogram_quantile(0.95, sum by (le) (rate(predict_latency_seconds_bucket[30s]))) > 0.2
+          for: 15s
+          labels: {severity: page}
+          annotations:
+            summary: "p95 of /predict above 200 ms for 15 s"
+        - alert: PredictErrorRateHigh
+          expr: >
+            sum(rate(predict_errors_total[1m])) / sum(rate(predict_latency_seconds_count[1m])) > 0.05
+          for: 30s
+          labels: {severity: page}
+          annotations:
+            summary: "more than 5% of /predict calls fail"

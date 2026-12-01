@@ -28,6 +28,12 @@ def test_train_writes_model_metadata_and_metrics(model_dir):
     assert m["test_size"] == 300 and m["roc_auc"] > 0.9
 
 
+def test_saved_model_predicts_single_threaded(model_dir):
+    import joblib
+
+    assert joblib.load(model_dir / "model.joblib").named_steps["rf"].n_jobs == 1
+
+
 def test_gate_refuses_low_recall_and_does_not_save(data_dir, tmp_path):
     out = tmp_path / "m"
     with pytest.raises(SystemExit, match="gate failed"):

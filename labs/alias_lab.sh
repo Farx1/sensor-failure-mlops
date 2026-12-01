@@ -4,7 +4,7 @@
 set -euo pipefail
 export MLFLOW_DISABLE_AGENT_HINT=1
 PY="${PYTHON:-.venv/Scripts/python.exe}"
-[ -x "$PY" ] || PY=".venv/bin/python"
+[ -n "${PYTHON:-}" ] || [ -x "$PY" ] || PY=".venv/bin/python"
 PORT=8002
 PID=""
 stop() { [ -n "$PID" ] && kill "$PID" 2>/dev/null && wait "$PID" 2>/dev/null || true; PID=""; }
