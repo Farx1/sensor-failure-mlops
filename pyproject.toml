@@ -4,12 +4,24 @@ version = "0.1.0"
 description = "Machine failure classification service (AI4I 2020)"
 requires-python = ">=3.11"
 dependencies = [
-    "pandas",
-    "scikit-learn",
-    "joblib",
-    "fastapi",
-    "uvicorn",
-    "prometheus-client",
+    "fastapi==0.165.0",
+    "joblib==1.6.0",
+    "mlflow-skinny==3.18.0",
+    "numpy==2.4.6",
+    "pandas==3.1.2",
+    "prometheus-client==0.26.0",
+    "pydantic==2.14.4",
+    "scikit-learn==1.9.1",
+    "uvicorn==0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx==0.29.0",
+    "mlflow==3.18.0",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
 ]
 
 [build-system]

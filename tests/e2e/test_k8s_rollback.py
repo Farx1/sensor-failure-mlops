@@ -91,7 +91,8 @@ def test_slow_v2_fires_alert_and_rollback_restores_v1(v1_deployed):
 
         t_deploy = time.time()
         kubectl("patch", "deployment", "ai4i-api", "--patch-file", "k8s/patch-v2-slow.yaml")
-        time_to_alert = wait_for(lambda: alert_state() == "firing", 240, f"{ALERT} firing")
+        wait_for(lambda: alert_state() == "firing", 240, f"{ALERT} firing")
+        time_to_alert = time.time() - t_deploy
         wait_for(rollout_done, 120, "v2 rollout")
         assert served_version() == "2"
         time.sleep(WINDOW_S)
@@ -100,10 +101,11 @@ def test_slow_v2_fires_alert_and_rollback_restores_v1(v1_deployed):
 
         t_undo = time.time()
         kubectl("rollout", "undo", "deployment/ai4i-api")
-        recovery = wait_for(
+        wait_for(
             lambda: rollout_done() and stable_v1() and gen.p95_last(10) < THRESHOLD_S,
             240, "rollout done + version 1 on 10 calls + p95 below threshold",
         )
+        recovery = time.time() - t_undo
         time.sleep(WINDOW_S)
         after = gen.p95_last(WINDOW_S)
         assert after < THRESHOLD_S, f"p95 after rollback {after:.3f}s"
@@ -129,11 +131,13 @@ then `kubectl rollout undo`. Reproduce: `bash scripts/demo.sh`.
 | p95 during (v2 slow, last {WINDOW_S} s) | {during * 1000:.0f} ms |
 | p95 after (v1 restored, {WINDOW_S} s after recovery) | {after * 1000:.0f} ms |
 | Alert threshold | p95 over 30 s > {THRESHOLD_S * 1000:.0f} ms for 15 s |
-| `kubectl patch` to alert firing | {time_to_alert:.0f} s |
-| `kubectl rollout undo` to recovered | {recovery:.0f} s |
+| `kubectl patch` launch to alert firing | {time_to_alert:.0f} s |
+| `kubectl rollout undo` launch to recovered | {recovery:.0f} s |
 
 Recovered means all three hold: rollout finished, {STABLE_HEALTH_CALLS} consecutive `/health` calls
 return version 1, client p95 over the last 10 s is below {THRESHOLD_S * 1000:.0f} ms.
+Both delays are measured from the moment the kubectl command is launched (`t_deploy`, `t_undo`).
+Each check runs kubectl and HTTP calls, then waits 1 s, so the resolution is a few seconds.
 The alert returned to inactive within 120 s after recovery (asserted).
 Latencies are measured by the load generator on the host (through the kind NodePort).
 Deployment started at {time.strftime('%H:%M:%S', time.localtime(t_deploy))},
