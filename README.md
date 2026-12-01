@@ -91,8 +91,10 @@ The git history follows these steps. Each commit was verified before it was made
 
 ## Results
 
-All numbers come from runs on the development machine (Windows 11, 16 CPUs, Docker Desktop,
-kind v0.30). Nothing is estimated.
+The numbers come from two sources. The local runs use the development machine (Windows 11,
+16 CPUs, Docker Desktop, kind v0.30). The CI runs use a GitHub Actions runner (ubuntu-26.04, kind).
+Nothing is estimated. [Latest green CI run](https://github.com/Farx1/sensor-failure-mlops/actions/runs/46709404653)
+(commit `f63c28d`).
 
 ### Model, reserved test set (stratified 20 %, `random_state=42`)
 
@@ -104,30 +106,35 @@ kind v0.30). Nothing is estimated.
 Test set: 2000 rows, failure rate 0.034. Recall is limited by the data: the failures are rare
 and some are random (`RNF`).
 
-### Rollback demo (`results/demo-2026-12-01.md`)
+### Rollback demo and test suite
 
-| Measure | Value |
-|---|---|
-| Load | 10 req/s constant, fixed payload, 1332 requests |
-| p95 before (v1) | 32 ms |
-| p95 during (v2 with 300 ms delay) | 401 ms |
-| p95 after rollback | 46 ms |
-| `kubectl patch` to alert `PredictLatencyP95High` firing | 36 s |
-| `kubectl rollout undo` to recovered | 21 s |
-| Requests with a connection error (status 0) | 11 of 1332, all during rollouts |
+| Measure | Local (Docker Desktop, Windows, 2026-12-01) | GitHub Actions runner (ubuntu-26.04, kind) |
+|---|---|---|
+| Load | 10 req/s constant, fixed payload, 1332 requests | 10 req/s constant, fixed payload, 1458 requests |
+| p95 before (v1) | 32 ms | 10 ms |
+| p95 during (v2 with 300 ms delay) | 401 ms | 322 ms |
+| p95 after rollback | 46 ms | 10 ms |
+| `kubectl patch` to alert `PredictLatencyP95High` firing | 36 s | 52 s |
+| `kubectl rollout undo` to recovered | 21 s | 19 s |
+| Failed requests | 11 of 1332 with a connection error (status 0), all during rollouts | 15 of 1458 (status != 200) |
+| Unit and contract tests | 83 passed, coverage 98.7 % | 83 passed |
+| e2e rollback test | 1 passed | 1 passed in 147 s |
+| Trivy image scan | skipped locally | run |
+
+The local report is `results/demo-2026-12-01.md`. The CI report is an artifact of the run.
 
 Recovered means: rollout finished, 10 consecutive `/health` calls return version 1, and the client
 p95 over the last 10 s is below 200 ms. Latencies are measured by the load generator on the host,
 through the kind port mapping.
 
+The delays in this table start when the kubectl command returns. From this version on, the test
+measures them from the launch of the command (`t_deploy`, `t_undo`).
+
 Earlier runs at 20 req/s on the same cluster gave p95 before of 37 to 69 ms and recovery of 33 to
 56 s (see Limits for why the demo now uses 10 req/s). The recovery time varies with pod start time
 and node load.
 
-### Test suite
-
-83 unit and contract tests pass, coverage 98.7 % (threshold 85 %). One e2e test runs the rollback
-scenario on the cluster.
+The coverage threshold is 85 %. One e2e test runs the rollback scenario on the cluster.
 
 ![Grafana dashboard](docs/grafana-dashboard.png)
 
@@ -171,7 +178,6 @@ An alias resolves once, at startup. For that reason the images embed a frozen ve
 
 ## What I would do next
 
-- Run the CI e2e job on a real runner and tune its timeouts. It has not run.
 - Push images to a registry and deploy by digest instead of `kind load`.
 - Add a canary step: send 10 % of traffic to the new version and let the alert block promotion.
 - Store the dataset hash with each registered version.
@@ -187,12 +193,11 @@ An alias resolves once, at startup. For that reason the images embed a frozen ve
 - The load generator runs on the host and reaches the cluster through the Docker Desktop port
   mapping. Absolute latencies include that hop. Use `127.0.0.1`: on Windows `localhost` adds about
   200 ms per request.
-- 11 requests (0.8 %) failed during the rollouts with a connection error.
+- In the local run, 11 requests (0.8 %) failed during the rollouts with a connection error.
 - Prometheus, Alertmanager and Grafana use a small local configuration. Grafana has the password
   `admin`. Alertmanager has no receiver configured, so alerts are only visible in Prometheus.
-- `act` is not installed, so the GitHub Actions workflow was validated only as YAML (`yaml.safe_load`)
-  and its steps were run by hand on the same machine: lint, tests with coverage, image build.
-  The Trivy scan and the `helm/kind-action` job have not been executed.
+- The GitHub Actions workflow runs lint, tests, image build, the Trivy scan and the
+  `helm/kind-action` e2e job on a GitHub-hosted runner. Local runs skip the Trivy scan.
 - Single node cluster, no resource contention from other workloads.
 
 ## Credits
