@@ -100,6 +100,24 @@ def test_artificial_delay_slows_predict(client, monkeypatch):
     assert time.perf_counter() - start >= 0.12
 
 
+@pytest.mark.parametrize("raw", ["-1", "nan", "inf", "abc"])
+def test_invalid_artificial_delay_is_rejected(monkeypatch, raw):
+    monkeypatch.setenv("ARTIFICIAL_DELAY_MS", raw)
+    with pytest.raises(ValueError, match="ARTIFICIAL_DELAY_MS"):
+        api.delay_ms_from_env()
+
+
+@pytest.mark.parametrize("raw", ["0", "150"])
+def test_valid_artificial_delay_is_accepted(monkeypatch, raw):
+    monkeypatch.setenv("ARTIFICIAL_DELAY_MS", raw)
+    assert api.delay_ms_from_env() == float(raw)
+
+
+def test_missing_artificial_delay_defaults_to_zero(monkeypatch):
+    monkeypatch.delenv("ARTIFICIAL_DELAY_MS", raising=False)
+    assert api.delay_ms_from_env() == 0
+
+
 def test_prediction_failure_increments_error_counter(client, monkeypatch):
     def boom(*_, **__):
         raise RuntimeError("model broke")

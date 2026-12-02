@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -19,7 +20,19 @@ log = logging.getLogger("sensor_failure.api")
 log.setLevel(logging.INFO)
 log.addHandler(logging.StreamHandler(sys.stdout))  # bare message: each record is one JSON line
 
-ARTIFICIAL_DELAY_MS = float(os.environ.get("ARTIFICIAL_DELAY_MS", "0"))
+
+def delay_ms_from_env() -> float:
+    raw = os.environ.get("ARTIFICIAL_DELAY_MS", "0")
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"ARTIFICIAL_DELAY_MS invalide: {raw!r}") from exc
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"ARTIFICIAL_DELAY_MS invalide: {raw!r}")
+    return value
+
+
+ARTIFICIAL_DELAY_MS = delay_ms_from_env()
 PREDICT_LATENCY = Histogram(
     "predict_latency_seconds", "Time spent in /predict", ["model_version"],
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1, 2.5),
