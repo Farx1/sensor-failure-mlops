@@ -124,6 +124,18 @@ def test_prediction_failure_increments_error_counter(client, monkeypatch):
 
     monkeypatch.setattr(api.predict, "predict_one", boom)
     before = sample("predict_errors_total")
-    with pytest.raises(RuntimeError):
-        client.post("/predict", json=BODY)
+    assert client.post("/predict", json=BODY).status_code == 500
     assert sample("predict_errors_total") == before + 1
+
+
+def test_unhandled_error_returns_500_with_request_id_and_is_logged(client, monkeypatch, caplog):
+    def boom(*_, **__):
+        raise RuntimeError("model broke")
+
+    monkeypatch.setattr(api.predict, "predict_one", boom)
+    caplog.set_level("INFO", logger="sensor_failure.api")
+    response = client.post("/predict", json=BODY, headers={"x-request-id": "rid-500"})
+    assert response.status_code == 500
+    assert response.headers["x-request-id"] == "rid-500"
+    line = json.loads(caplog.records[-1].message)
+    assert line["status"] == 500 and line["request_id"] == "rid-500"

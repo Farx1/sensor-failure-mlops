@@ -79,7 +79,11 @@ async def invalid_request(_: Request, exc: RequestValidationError):
 async def access_log(request: Request, call_next):
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
     start = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        log.exception("unhandled error")
+        response = JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
     response.headers["x-request-id"] = request_id
     log.info(json.dumps({
         "request_id": request_id,
