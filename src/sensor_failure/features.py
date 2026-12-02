@@ -6,6 +6,7 @@ Product ID are identifiers.
 """
 
 import io
+import os
 import zipfile
 from pathlib import Path
 from urllib.request import urlopen
@@ -15,6 +16,7 @@ from sklearn.model_selection import train_test_split
 
 URL = "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip"
 CSV = "ai4i2020.csv"
+TIMEOUT = 30
 TARGET = "Machine failure"
 TYPES = ["H", "L", "M"]
 
@@ -35,8 +37,15 @@ def ensure_data(data_dir="data", url=URL):
     csv = Path(data_dir) / CSV
     if not csv.exists():
         csv.parent.mkdir(parents=True, exist_ok=True)
-        with urlopen(url) as r:
-            csv.write_bytes(zipfile.ZipFile(io.BytesIO(r.read())).read(CSV))
+        with urlopen(url, timeout=TIMEOUT) as r:
+            content = zipfile.ZipFile(io.BytesIO(r.read())).read(CSV)
+        tmp = csv.with_suffix(".tmp")
+        try:
+            tmp.write_bytes(content)
+            os.replace(tmp, csv)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
     return csv
 
 
