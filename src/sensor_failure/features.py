@@ -1,10 +1,3 @@
-"""Dataset access and feature definitions.
-
-Leakage: TWF, HDF, PWF, OSF, RNF are the causes that define `Machine failure`
-(it is 1 when any of them is 1), so they are never used as features. UDI and
-Product ID are identifiers.
-"""
-
 import io
 import os
 import zipfile
@@ -20,7 +13,6 @@ TIMEOUT = 30
 TARGET = "Machine failure"
 TYPES = ["H", "L", "M"]
 
-# API/CLI field name -> dataset column
 FIELDS = {
     "type": "Type",
     "air_temperature": "Air temperature [K]",
@@ -57,5 +49,4 @@ def split(csv, test_size=0.2, seed=42):
 
 
 def to_frame(**values):
-    """One-row frame from API/CLI field names."""
     return pd.DataFrame([{col: values[key] for key, col in FIELDS.items()}])

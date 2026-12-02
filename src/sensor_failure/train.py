@@ -18,7 +18,7 @@ MODEL_NAME = "ai4i-failure"
 
 
 class GateError(Exception):
-    """Model is below the quality bar and must not be saved or registered."""
+    pass
 
 
 def build_pipeline(n_estimators=100):
@@ -63,8 +63,7 @@ def save(pipe, metrics, out_dir):
 
 
 def register(pipe, metrics, params):
-    """Log a run and add a new version of the registered model. Returns the version number."""
-    import mlflow.sklearn  # imported here: plain training works without the registry stack
+    import mlflow.sklearn
 
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
     if mlflow.get_experiment_by_name(EXPERIMENT) is None:
@@ -73,7 +72,6 @@ def register(pipe, metrics, params):
     with mlflow.start_run():
         mlflow.log_params(params)
         mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
-        # cloudpickle: the skops default refuses sklearn trees unless every type is whitelisted
         info = mlflow.sklearn.log_model(
             pipe, name="model", registered_model_name=MODEL_NAME, serialization_format="cloudpickle"
         )
@@ -92,7 +90,7 @@ def main(argv=None):
 
     X_train, X_test, y_train, y_test = split(ensure_data(a.data_dir))
     pipe = build_pipeline(a.n_estimators).fit(X_train, y_train)
-    pipe.set_params(rf__n_jobs=1)  # parallel fit only: threads cost more than they save on 1 row
+    pipe.set_params(rf__n_jobs=1)
     metrics = evaluate(pipe, X_test, y_test)
     try:
         check_gate(metrics, a.min_recall, a.min_auc)
