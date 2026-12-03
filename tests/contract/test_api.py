@@ -55,6 +55,14 @@ def test_predict_rejects_nan_and_infinity(client):
         assert r.status_code == 422, token
 
 
+@pytest.mark.parametrize("field", ["air_temperature", "process_temperature",
+                                   "rotational_speed", "torque", "tool_wear"])
+def test_predict_rejects_values_above_float32_max_without_counting_error(client, field):
+    before = sample("predict_errors_total")
+    assert client.post("/predict", json={**BODY, field: 1e308}).status_code == 422
+    assert sample("predict_errors_total") == before
+
+
 def test_predict_rejects_negative_tool_wear_but_accepts_zero(client):
     assert client.post("/predict", json={**BODY, "tool_wear": -1}).status_code == 422
     assert client.post("/predict", json={**BODY, "tool_wear": 0}).status_code == 200

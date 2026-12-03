@@ -39,7 +39,8 @@ PREDICT_LATENCY = Histogram(
 )
 PREDICT_ERRORS = Counter("predict_errors_total", "Unhandled errors in /predict")
 
-Positive = Field(gt=0, allow_inf_nan=False)
+FLOAT32_MAX = 3.4e38
+Positive = Field(gt=0, le=FLOAT32_MAX, allow_inf_nan=False)
 
 
 class PredictRequest(BaseModel):
@@ -48,7 +49,7 @@ class PredictRequest(BaseModel):
     process_temperature: float = Positive
     rotational_speed: float = Positive
     torque: float = Positive
-    tool_wear: float = Field(ge=0, allow_inf_nan=False)
+    tool_wear: float = Field(ge=0, le=FLOAT32_MAX, allow_inf_nan=False)
 
 
 class PredictResponse(BaseModel):
