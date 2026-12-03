@@ -1,4 +1,5 @@
 import json
+import re
 import time
 
 import pytest
@@ -86,6 +87,37 @@ def test_request_id_echoed_or_generated_and_logged_as_json(client, caplog):
     line = json.loads(caplog.records[-1].message)
     assert line["request_id"] == generated and line["status"] == 200
     assert line["model_version"].startswith("local-") and line["latency_ms"] >= 0
+
+
+def test_valid_request_id_is_echoed_unchanged_and_logged(client, caplog):
+    caplog.set_level("INFO", logger="sensor_failure.api")
+    response = client.get("/health", headers={"x-request-id": "A-b_1.2"})
+    assert response.headers["x-request-id"] == "A-b_1.2"
+    assert json.loads(caplog.records[-1].message)["request_id"] == "A-b_1.2"
+
+
+@pytest.mark.parametrize("bad", ["a" * 65, "bad id!", "a/b"])
+def test_invalid_request_id_is_replaced_by_uuid_hex(client, caplog, bad):
+    caplog.set_level("INFO", logger="sensor_failure.api")
+    returned = client.get("/health", headers={"x-request-id": bad}).headers["x-request-id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", returned)
+    assert json.loads(caplog.records[-1].message)["request_id"] == returned
+
+
+def test_invalid_request_id_is_replaced_on_422(client):
+    response = client.post("/predict", json={}, headers={"x-request-id": "bad id!"})
+    assert response.status_code == 422
+    assert re.fullmatch(r"[0-9a-f]{32}", response.headers["x-request-id"])
+
+
+def test_invalid_request_id_is_replaced_on_500(client, monkeypatch):
+    def boom(*_, **__):
+        raise RuntimeError("model broke")
+
+    monkeypatch.setattr(api.predict, "predict_one", boom)
+    response = client.post("/predict", json=BODY, headers={"x-request-id": "bad id!"})
+    assert response.status_code == 500
+    assert re.fullmatch(r"[0-9a-f]{32}", response.headers["x-request-id"])
 
 
 def sample(name, **labels):
