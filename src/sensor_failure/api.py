@@ -2,6 +2,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import time
 import uuid
@@ -19,6 +20,8 @@ from sensor_failure import predict, registry
 log = logging.getLogger("sensor_failure.api")
 log.setLevel(logging.INFO)
 log.addHandler(logging.StreamHandler(sys.stdout))
+
+REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 def delay_ms_from_env() -> float:
@@ -78,7 +81,8 @@ async def invalid_request(_: Request, exc: RequestValidationError):
 
 @app.middleware("http")
 async def access_log(request: Request, call_next):
-    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    incoming = request.headers.get("x-request-id", "")
+    request_id = incoming if REQUEST_ID_PATTERN.fullmatch(incoming) else uuid.uuid4().hex
     start = time.perf_counter()
     try:
         response = await call_next(request)
