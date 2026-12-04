@@ -35,8 +35,8 @@ def evaluate(pipe, X_test, y_test):
     pred = pipe.predict(X_test)
     return {
         "precision": precision_score(y_test, pred, zero_division=0),
-        "recall": recall_score(y_test, pred),
-        "f1": f1_score(y_test, pred),
+        "recall": recall_score(y_test, pred, zero_division=0),
+        "f1": f1_score(y_test, pred, zero_division=0),
         "roc_auc": roc_auc_score(y_test, pipe.predict_proba(X_test)[:, 1]),
         "test_size": len(y_test),
         "failure_rate": float(y_test.mean()),
