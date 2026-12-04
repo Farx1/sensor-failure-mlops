@@ -6,6 +6,7 @@ Also imported by tests/e2e: LoadGen runs in a background thread and keeps every 
 
 import argparse
 import csv
+import http.client
 import json
 import math
 import threading
@@ -42,7 +43,7 @@ class LoadGen:
                 status, version = r.status, json.loads(r.read()).get("model_version", "")
         except urllib.error.HTTPError as e:
             status, version = e.code, ""
-        except OSError:
+        except (OSError, ValueError, http.client.HTTPException):
             status, version = 0, ""
         self.rows.append((start, time.time() - start, status, version))  # list.append is atomic
 
