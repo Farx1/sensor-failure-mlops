@@ -5,7 +5,7 @@ from pathlib import Path
 
 import joblib
 
-from sensor_failure.features import FLOAT32_MAX, TYPES, to_frame
+from sensor_failure.features import TYPES, to_frame
 
 
 def load(model_dir="models"):
@@ -22,11 +22,9 @@ def predict_one(pipe, **features):
 def number(name, allow_zero=False):
     def parse(s):
         v = float(s)
-        if not math.isfinite(v) or v < 0 or v > FLOAT32_MAX or (v == 0 and not allow_zero):
+        if not math.isfinite(v) or v < 0 or (v == 0 and not allow_zero):
             bound = ">= 0" if allow_zero else "> 0"
-            raise argparse.ArgumentTypeError(
-                f"{name} must be a finite number {bound} and <= {FLOAT32_MAX}, got {s!r}"
-            )
+            raise argparse.ArgumentTypeError(f"{name} must be a finite number {bound}, got {s!r}")
         return v
 
     return parse

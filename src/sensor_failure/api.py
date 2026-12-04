@@ -16,7 +16,6 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from pydantic import BaseModel, Field
 
 from sensor_failure import predict, registry
-from sensor_failure.features import FLOAT32_MAX
 
 log = logging.getLogger("sensor_failure.api")
 log.setLevel(logging.INFO)
@@ -43,6 +42,7 @@ PREDICT_LATENCY = Histogram(
 )
 PREDICT_ERRORS = Counter("predict_errors_total", "Unhandled errors in /predict")
 
+FLOAT32_MAX = 3.4e38
 Positive = Field(gt=0, le=FLOAT32_MAX, allow_inf_nan=False)
 
 
