@@ -13,13 +13,13 @@ MODEL_URI="build/model-v${IMAGE##*:v}" "$PY" -m uvicorn sensor_failure.api:app -
 LOCAL_PID=$!
 docker run -d --name parity -p 8000:8000 "$IMAGE" >/dev/null
 
-wait_for() { for _ in $(seq 1 60); do curl -sf "$1/health" >/dev/null && return 0; sleep 1; done; echo "timeout $1" >&2; exit 1; }
+wait_for() { for _ in $(seq 1 60); do curl -sf --max-time 3 "$1/health" >/dev/null && return 0; sleep 1; done; echo "timeout $1" >&2; exit 1; }
 wait_for http://localhost:8001
 wait_for http://localhost:8000
 
 for path in /health "/predict -H content-type:application/json -d $BODY"; do
   # shellcheck disable=SC2086
-  a="$(curl -s http://localhost:8001$path)"; b="$(curl -s http://localhost:8000$path)"
+  a="$(curl -s --max-time 10 http://localhost:8001$path)"; b="$(curl -s --max-time 10 http://localhost:8000$path)"
   echo "local:     $a"; echo "container: $b"
   diff <(echo "$a") <(echo "$b") && echo "IDENTICAL" || { echo "DIFFERENT" >&2; exit 1; }
 done
