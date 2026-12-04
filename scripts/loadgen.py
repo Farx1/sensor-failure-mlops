@@ -62,7 +62,8 @@ class LoadGen:
 
     def stop(self):
         self._stop.set()
-        self._thread.join()
+        if self._thread:
+            self._thread.join()
 
     def p95_between(self, t0, t1):
         """p95 latency (s) of successful requests that started in [t0, t1)."""

@@ -100,6 +100,10 @@ def test_loadgen_records_status_0_on_non_json_body():
     assert {r[2] for r in g.rows} == {0}
 
 
+def test_loadgen_stop_before_start_is_noop():
+    loadgen.LoadGen("http://127.0.0.1:1").stop()
+
+
 @pytest.mark.parametrize("args", [["--window", "0"], ["--rate", "0"], ["--rate", "-1"],
                                   ["--duration", "-1"], ["--rate", "inf"]])
 def test_loadgen_cli_rejects_invalid_number(args, monkeypatch, capsys):
