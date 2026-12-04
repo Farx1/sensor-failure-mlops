@@ -60,11 +60,11 @@ jobs:
         run: |
           docker run -d --name api --read-only --user 10001 --tmpfs /tmp -e HOME=/tmp -p 8000:8000 ai4i-api:v1
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:8000/health && break
+            curl -sf --max-time 3 http://127.0.0.1:8000/health && break
             if [ "$i" = 30 ]; then docker logs api; exit 1; fi
             sleep 2
           done
-          curl -sf -X POST http://127.0.0.1:8000/predict -H 'content-type: application/json' -d '{"type":"L","air_temperature":298.1,"process_temperature":308.6,"rotational_speed":1551,"torque":42.8,"tool_wear":0}' | jq -e '.model_version=="1"'
+          curl -sf --max-time 10 -X POST http://127.0.0.1:8000/predict -H 'content-type: application/json' -d '{"type":"L","air_temperature":298.1,"process_temperature":308.6,"rotational_speed":1551,"torque":42.8,"tool_wear":0}' | jq -e '.model_version=="1"'
       - name: Stop container
         if: always()
         run: |

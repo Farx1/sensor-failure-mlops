@@ -13,10 +13,10 @@ start() {
   MODEL_URI='models:/ai4i-failure@champion' "$PY" -m uvicorn sensor_failure.api:app --port $PORT \
     --no-access-log >/dev/null 2>&1 &
   PID=$!
-  for _ in $(seq 1 60); do curl -sf localhost:$PORT/health >/dev/null && return 0; sleep 1; done
+  for _ in $(seq 1 60); do curl -sf --max-time 3 localhost:$PORT/health >/dev/null && return 0; sleep 1; done
   echo "API did not start" >&2; exit 1
 }
-health() { echo "GET /health -> $(curl -s localhost:$PORT/health)"; }
+health() { echo "GET /health -> $(curl -s --max-time 3 localhost:$PORT/health)"; }
 
 "$PY" scripts/set_alias.py champion 1
 echo "--- start API with MODEL_URI=models:/ai4i-failure@champion"; start; health
