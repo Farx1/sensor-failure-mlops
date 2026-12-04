@@ -12,7 +12,6 @@ CSV = "ai4i2020.csv"
 TIMEOUT = 30
 TARGET = "Machine failure"
 TYPES = ["H", "L", "M"]
-FLOAT32_MAX = 3.4e38
 
 FIELDS = {
     "type": "Type",
