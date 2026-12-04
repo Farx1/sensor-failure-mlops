@@ -3,8 +3,7 @@
 # Usage: scripts/parity_check.sh [ai4i-api:vN]   (needs build/model-vN from scripts/export_model.py)
 set -euo pipefail
 IMAGE="${1:-ai4i-api:v1}"
-PY="${PYTHON:-.venv/Scripts/python.exe}"
-[ -n "${PYTHON:-}" ] || [ -x "$PY" ] || PY=".venv/bin/python"
+. "$(dirname "$0")/_py.sh"
 BODY='{"type":"L","air_temperature":298.1,"process_temperature":308.6,"rotational_speed":1551,"torque":42.8,"tool_wear":0}'
 
 cleanup() { kill "${LOCAL_PID:-}" 2>/dev/null || true; docker rm -f parity >/dev/null 2>&1 || true; }

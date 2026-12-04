@@ -2,8 +2,7 @@
 # Idempotent: kind cluster "mlops" + kube-prometheus-stack + API v1. Needs registry versions 1 and 2.
 set -euo pipefail
 export MLFLOW_DISABLE_AGENT_HINT=1
-PY="${PYTHON:-.venv/Scripts/python.exe}"
-[ -n "${PYTHON:-}" ] || [ -x "$PY" ] || PY=".venv/bin/python"
+. "$(dirname "$0")/_py.sh"
 CLUSTER=mlops
 
 for n in 1 2; do
