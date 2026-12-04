@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 
@@ -78,14 +79,28 @@ def register(pipe, metrics, params):
     return info.registered_model_version
 
 
+def finite(s):
+    v = float(s)
+    if not math.isfinite(v):
+        raise argparse.ArgumentTypeError(f"must be a finite number, got {s!r}")
+    return v
+
+
+def at_least_one(s):
+    v = int(s)
+    if v < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1, got {s!r}")
+    return v
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--data-dir", default="data")
     p.add_argument("--out-dir", default="models")
-    p.add_argument("--n-estimators", type=int, default=100)
+    p.add_argument("--n-estimators", type=at_least_one, default=100)
     p.add_argument("--register", action="store_true", help="log to MLflow, add a registry version")
-    p.add_argument("--min-recall", type=float, default=0.5)
-    p.add_argument("--min-auc", type=float, default=0.9)
+    p.add_argument("--min-recall", type=finite, default=0.5)
+    p.add_argument("--min-auc", type=finite, default=0.9)
     a = p.parse_args(argv)
 
     X_train, X_test, y_train, y_test = split(ensure_data(a.data_dir))

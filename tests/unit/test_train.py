@@ -41,6 +41,24 @@ def test_gate_refuses_low_recall_and_does_not_save(data_dir, tmp_path):
     assert not out.exists()
 
 
+@pytest.mark.parametrize(
+    "flag,value",
+    [
+        ("--min-recall", "nan"),
+        ("--min-auc", "nan"),
+        ("--min-recall", "inf"),
+        ("--n-estimators", "0"),
+        ("--n-estimators", "-1"),
+    ],
+)
+def test_invalid_arguments_are_rejected_before_training(data_dir, tmp_path, flag, value):
+    out = tmp_path / "m"
+    with pytest.raises(SystemExit) as e:
+        train.main(["--data-dir", str(data_dir), "--out-dir", str(out), flag, value])
+    assert e.value.code == 2
+    assert not out.exists()
+
+
 def test_gate_refuses_low_auc():
     with pytest.raises(train.GateError):
         train.check_gate({"recall": 1.0, "roc_auc": 0.5}, min_recall=0.5, min_auc=0.9)
