@@ -95,6 +95,16 @@ def test_missing_model_fails_cleanly(tmp_path, capsys):
     assert out.out == "" and "model not found" in out.err
 
 
+@pytest.mark.parametrize("content", ["{not json", "{}"])
+def test_invalid_metadata_fails_cleanly(tmp_path, capsys, content):
+    (tmp_path / "metadata.json").write_text(content)
+    with pytest.raises(SystemExit) as e:
+        predict.main(["--model-dir", str(tmp_path), *GOOD])
+    assert e.value.code == 2
+    out = capsys.readouterr()
+    assert out.out == "" and "invalid model metadata" in out.err
+
+
 def test_predict_one_returns_label_and_probability(model_dir):
     pipe, _ = predict.load(model_dir)
     label, proba = predict.predict_one(

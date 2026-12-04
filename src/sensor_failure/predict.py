@@ -46,6 +46,8 @@ def main(argv=None):
         pipe, version = load(a.pop("model_dir"))
     except FileNotFoundError as e:
         p.error(f"model not found ({e.filename}); run python -m sensor_failure.train")
+    except (ValueError, KeyError, TypeError) as e:
+        p.error(f"invalid model metadata ({e!r}); retrain with python -m sensor_failure.train")
     prediction, _ = predict_one(pipe, **a)
     print(json.dumps({"prediction": prediction, "model_version": version}))
 
