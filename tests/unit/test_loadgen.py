@@ -100,6 +100,32 @@ def test_loadgen_records_status_0_on_non_json_body():
     assert {r[2] for r in g.rows} == {0}
 
 
+class JsonBodyHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        self.send_response(200)
+        self.send_header("content-length", str(len(self.server.body)))
+        self.end_headers()
+        self.wfile.write(self.server.body)
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.mark.parametrize("body,status,version", [(b"null", 0, ""), (b"[]", 0, ""),
+                                                 (b'{"model_version":"1"}', 200, "1")])
+def test_loadgen_handles_json_body_shape(body, status, version):
+    s = HTTPServer(("127.0.0.1", 0), JsonBodyHandler)
+    s.body = body
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    g = loadgen.LoadGen(f"http://127.0.0.1:{s.server_port}", rate=10).start()
+    time.sleep(1)
+    g.stop()
+    s.shutdown()
+    assert len(g.rows) >= 1
+    assert {r[2] for r in g.rows} == {status} and {r[3] for r in g.rows} == {version}
+
+
 @pytest.mark.parametrize("args", [["--window", "0"], ["--rate", "0"], ["--rate", "-1"],
                                   ["--duration", "-1"], ["--rate", "inf"]])
 def test_loadgen_cli_rejects_invalid_number(args, monkeypatch, capsys):
