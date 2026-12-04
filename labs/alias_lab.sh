@@ -3,8 +3,7 @@
 # Needs registry versions 1 and 2 (scripts/seed_registry.sh). Leaves champion -> v1.
 set -euo pipefail
 export MLFLOW_DISABLE_AGENT_HINT=1
-PY="${PYTHON:-.venv/Scripts/python.exe}"
-[ -n "${PYTHON:-}" ] || [ -x "$PY" ] || PY=".venv/bin/python"
+. "$(dirname "$0")/../scripts/_py.sh"
 PORT=8002
 PID=""
 stop() { [ -n "$PID" ] && kill "$PID" 2>/dev/null && wait "$PID" 2>/dev/null || true; PID=""; }
