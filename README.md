@@ -69,7 +69,7 @@ bash scripts/seed_registry.sh      # downloads data, trains, registers v1 and v2
 bash scripts/demo.sh               # kind + Prometheus + Grafana + API v1, then the rollback scenario
 ```
 
-The fifth command is `bash labs/alias_lab.sh` for the alias lab. The demo leaves the cluster
+To run the alias lab separately, use the optional command `bash labs/alias_lab.sh`. The demo leaves the cluster
 running: API on `http://127.0.0.1:30080`, Prometheus on `:30090`, Grafana on `:30030` (admin/admin,
 local only).
 
