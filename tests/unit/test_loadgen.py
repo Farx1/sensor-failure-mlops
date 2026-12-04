@@ -43,6 +43,10 @@ def test_p95_by_window_splits_rows():
     assert [(n, p) for _, n, p in out] == [(2, 0.5), (1, 0.2)]
 
 
+def test_p95_by_window_empty_rows():
+    assert loadgen.p95_by_window([]) == []
+
+
 def test_loadgen_holds_rate_and_records_versions(server, tmp_path):
     g = loadgen.LoadGen(f"http://127.0.0.1:{server.server_port}", rate=20).start()
     time.sleep(1.5)

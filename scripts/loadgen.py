@@ -10,6 +10,7 @@ import json
 import math
 import threading
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -79,6 +80,8 @@ class LoadGen:
 
 def p95_by_window(rows, window=5):
     """[(window start, n, p95)] over rows sorted by timestamp."""
+    if not rows:
+        return []
     out, t0 = [], rows[0][0]
     while t0 <= rows[-1][0]:
         lat = [r[1] for r in rows if t0 <= r[0] < t0 + window and r[2] == 200]
