@@ -56,6 +56,18 @@ def test_invalid_number_fails_naming_argument(cli, flag, bad):
     assert code != 0 and out == "" and flag in err
 
 
+@pytest.mark.parametrize("flag", ["--air-temperature", "--process-temperature", "--rpm",
+                                  "--torque", "--tool-wear"])
+@pytest.mark.parametrize("too_big", ["1e308", "3.5e38"])
+def test_above_float32_max_rejected_naming_argument(cli, flag, too_big):
+    code, out, err = cli(*with_value(flag, too_big))
+    assert code == 2 and out == "" and flag in err and "Traceback" not in err
+
+
+def test_float32_max_torque_accepted(cli):
+    assert cli(*with_value("--torque", "3.4e38"))[0] == 0
+
+
 @pytest.mark.parametrize("flag", ["--air-temperature", "--rpm", "--torque"])
 def test_zero_rejected_except_tool_wear(cli, flag):
     assert cli(*with_value(flag, "0"))[0] != 0
