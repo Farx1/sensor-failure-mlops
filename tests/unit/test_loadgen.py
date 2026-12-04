@@ -71,3 +71,26 @@ def test_loadgen_records_http_errors_and_connection_failures(server):
     time.sleep(0.3)
     dead.stop()
     assert {r[2] for r in dead.rows} == {0}
+
+
+class BodyHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        self.send_response(200)
+        self.send_header("content-length", "2")
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *_):
+        pass
+
+
+def test_loadgen_records_status_0_on_non_json_body():
+    s = HTTPServer(("127.0.0.1", 0), BodyHandler)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    g = loadgen.LoadGen(f"http://127.0.0.1:{s.server_port}", rate=10).start()
+    time.sleep(1)
+    g.stop()
+    s.shutdown()
+    assert len(g.rows) >= 1
+    assert {r[2] for r in g.rows} == {0}
