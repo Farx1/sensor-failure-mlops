@@ -1,11 +1,15 @@
 import csv
 import json
+import runpy
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import loadgen
 import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,3 +98,13 @@ def test_loadgen_records_status_0_on_non_json_body():
     s.shutdown()
     assert len(g.rows) >= 1
     assert {r[2] for r in g.rows} == {0}
+
+
+@pytest.mark.parametrize("args", [["--window", "0"], ["--rate", "0"], ["--rate", "-1"],
+                                  ["--duration", "-1"], ["--rate", "inf"]])
+def test_loadgen_cli_rejects_invalid_number(args, monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["loadgen.py", *args])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(str(ROOT / "scripts" / "loadgen.py"), run_name="__main__")
+    assert e.value.code == 2
+    assert args[0] in capsys.readouterr().err

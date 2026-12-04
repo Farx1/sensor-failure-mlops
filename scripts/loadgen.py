@@ -91,12 +91,19 @@ def p95_by_window(rows, window=5):
     return out
 
 
+def positive(s):
+    v = float(s)
+    if not math.isfinite(v) or v <= 0:
+        raise argparse.ArgumentTypeError(f"must be a finite number > 0, got {s!r}")
+    return v
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:30080")
-    ap.add_argument("--rate", type=float, default=20)
-    ap.add_argument("--duration", type=float, default=30)
-    ap.add_argument("--window", type=float, default=5)
+    ap.add_argument("--rate", type=positive, default=20)
+    ap.add_argument("--duration", type=positive, default=30)
+    ap.add_argument("--window", type=positive, default=5)
     ap.add_argument("--out", default="loadgen.csv")
     a = ap.parse_args()
     g = LoadGen(a.url, a.rate).start()

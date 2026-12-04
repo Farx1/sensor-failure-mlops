@@ -87,6 +87,13 @@ def test_export_cli_rejects_non_number(monkeypatch):
         runpy.run_path(str(ROOT / "scripts" / "export_model.py"), run_name="__main__")
 
 
+@pytest.mark.parametrize("argv", [["set_alias.py"], ["set_alias.py", "champion", "latest"]])
+def test_set_alias_cli_rejects_bad_args(argv, monkeypatch):
+    monkeypatch.setattr("sys.argv", argv)
+    with pytest.raises(SystemExit, match="usage"):
+        runpy.run_path(str(ROOT / "scripts" / "set_alias.py"), run_name="__main__")
+
+
 def _row():
     from sensor_failure.features import to_frame
 
