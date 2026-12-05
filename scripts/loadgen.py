@@ -53,7 +53,7 @@ class LoadGen:
             while not self._stop.is_set():
                 pool.submit(self._one)
                 nxt += interval
-                time.sleep(max(0, nxt - time.monotonic()))
+                self._stop.wait(max(0, nxt - time.monotonic()))
 
     def start(self):
         self._thread = threading.Thread(target=self._loop, daemon=True)
