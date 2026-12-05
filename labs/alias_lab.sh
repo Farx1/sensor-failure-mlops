@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Lab: a running API keeps the version it resolved at startup, even if the alias moves.
-# Needs registry versions 1 and 2 (scripts/seed_registry.sh). Leaves champion -> v1.
 set -euo pipefail
 export MLFLOW_DISABLE_AGENT_HINT=1
 . "$(dirname "$0")/../scripts/_py.sh"
