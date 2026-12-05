@@ -77,6 +77,14 @@ def test_loadgen_records_http_errors_and_connection_failures(server):
     assert {r[2] for r in dead.rows} == {0}
 
 
+def test_loadgen_stop_returns_promptly_at_low_rate(server):
+    g = loadgen.LoadGen(f"http://127.0.0.1:{server.server_port}", rate=0.2).start()
+    time.sleep(0.3)
+    t0 = time.monotonic()
+    g.stop()
+    assert time.monotonic() - t0 < 1
+
+
 class BodyHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers["content-length"]))
