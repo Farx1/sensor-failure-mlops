@@ -24,6 +24,6 @@ def export(version, out_root="build"):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not sys.argv[1].isdigit():
+    if len(sys.argv) != 2 or not (sys.argv[1].isascii() and sys.argv[1].isdigit()):
         sys.exit("usage: python scripts/export_model.py <version number>")
     print(export(sys.argv[1]))

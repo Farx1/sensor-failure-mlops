@@ -10,7 +10,7 @@ def resolve(uri):
     if alias:
         return name, str(MlflowClient().get_model_version_by_alias(name, alias).version)
     name, _, version = name.partition("/")
-    if not version.isdigit():
+    if not (version.isascii() and version.isdigit()):
         raise ValueError(f"expected models:/<name>/<number> or models:/<name>@<alias>, got {uri!r}")
     return name, version
 
