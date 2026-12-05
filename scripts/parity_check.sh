@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Same request against local uvicorn and the container: responses must be identical.
-# Usage: scripts/parity_check.sh [ai4i-api:vN]   (needs build/model-vN from scripts/export_model.py)
 set -euo pipefail
 IMAGE="${1:-ai4i-api:v1}"
 . "$(dirname "$0")/_py.sh"
@@ -17,9 +15,13 @@ wait_for() { for _ in $(seq 1 60); do curl -sf "$1/health" >/dev/null && return 
 wait_for http://localhost:8001
 wait_for http://localhost:8000
 
-for path in /health "/predict -H content-type:application/json -d $BODY"; do
-  # shellcheck disable=SC2086
-  a="$(curl -sf http://localhost:8001$path)"; b="$(curl -sf http://localhost:8000$path)"
+compare() {
+  local path="$1"; shift
+  local a b
+  a="$(curl -sf "http://localhost:8001$path" "$@")"; b="$(curl -sf "http://localhost:8000$path" "$@")"
   echo "local:     $a"; echo "container: $b"
   diff <(echo "$a") <(echo "$b") && echo "IDENTICAL" || { echo "DIFFERENT" >&2; exit 1; }
-done
+}
+
+compare /health
+compare /predict -H content-type:application/json -d "$BODY"
