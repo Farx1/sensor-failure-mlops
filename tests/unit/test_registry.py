@@ -52,7 +52,15 @@ def test_alias_resolves_to_number_at_load_time(reg):
     assert registry.resolve(uri) == (train.MODEL_NAME, "2")
 
 
-@pytest.mark.parametrize("uri", ["models:/ai4i-failure/latest", "models:/ai4i-failure"])
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "models:/ai4i-failure/latest",
+        "models:/ai4i-failure",
+        "models:/ai4i-failure/²",
+        "models:/ai4i-failure/٣",
+    ],
+)
 def test_non_numeric_version_is_rejected(reg, uri):
     with pytest.raises(ValueError, match="expected models"):
         registry.resolve(uri)
@@ -89,13 +97,26 @@ def test_set_alias_script_moves_alias(reg, capsys, monkeypatch):
     assert registry.resolve(f"models:/{train.MODEL_NAME}@champion")[1] == "1"
 
 
-def test_export_cli_rejects_non_number(monkeypatch):
-    monkeypatch.setattr("sys.argv", ["export_model.py", "latest"])
+def test_resolve_accepts_multi_digit_ascii_version():
+    assert registry.resolve("models:/ai4i-failure/12") == ("ai4i-failure", "12")
+
+
+@pytest.mark.parametrize("version", ["latest", "²", "٣"])
+def test_export_cli_rejects_non_number(monkeypatch, version):
+    monkeypatch.setattr("sys.argv", ["export_model.py", version])
     with pytest.raises(SystemExit, match="usage"):
         runpy.run_path(str(ROOT / "scripts" / "export_model.py"), run_name="__main__")
 
 
-@pytest.mark.parametrize("argv", [["set_alias.py"], ["set_alias.py", "champion", "latest"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["set_alias.py"],
+        ["set_alias.py", "champion", "latest"],
+        ["set_alias.py", "champion", "²"],
+        ["set_alias.py", "champion", "٣"],
+    ],
+)
 def test_set_alias_cli_rejects_bad_args(argv, monkeypatch):
     monkeypatch.setattr("sys.argv", argv)
     with pytest.raises(SystemExit, match="usage"):
