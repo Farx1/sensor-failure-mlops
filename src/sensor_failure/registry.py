@@ -19,5 +19,9 @@ def load(uri):
     if uri.startswith("models:/"):
         name, version = resolve(uri)
         return mlflow.sklearn.load_model(f"models:/{name}/{version}"), version
-    version = json.loads((Path(uri) / "metadata.json").read_text())["model_version"]
+    path = Path(uri) / "metadata.json"
+    try:
+        version = json.loads(path.read_text())["model_version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ValueError(f"{path}: absent, JSON invalide ou sans model_version") from None
     return mlflow.sklearn.load_model(uri), version

@@ -66,6 +66,14 @@ def test_exported_model_serves_same_version_and_predictions(reg):
     assert (pipe_reg.predict_proba(_row()) == pipe_dir.predict_proba(_row())).all()
 
 
+@pytest.mark.parametrize("content", [None, "{", "{}"])
+def test_local_load_rejects_missing_or_bad_metadata(tmp_path, content):
+    if content is not None:
+        (tmp_path / "metadata.json").write_text(content)
+    with pytest.raises(ValueError, match="metadata.json"):
+        registry.load(str(tmp_path))
+
+
 def test_api_exposes_registry_version_number_not_alias(reg, monkeypatch):
     mlflow.MlflowClient().set_registered_model_alias(train.MODEL_NAME, "champion", "2")
     monkeypatch.setenv("MODEL_URI", f"models:/{train.MODEL_NAME}@champion")
